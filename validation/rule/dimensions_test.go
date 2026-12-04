@@ -87,13 +87,15 @@ func TestDimensionsRule(t *testing.T) {
 			return stubFile{contentType: "image/webp", content: webpHeader(chunk, 3, 2)}
 		}
 		for name, file := range map[string]stubFile{
-			"jpeg":          encodedImage(t, "image/jpeg", 3, 2),
-			"gif":           encodedImage(t, "image/gif", 3, 2),
-			"bmp":           bmp(bmpHeader(3, 2)),
-			"top-down bmp":  bmp(bmpHeader(3, -2)),
-			"lossy webp":    webp("VP8 "),
-			"lossless webp": webp("VP8L"),
-			"extended webp": webp("VP8X"),
+			"jpeg":                encodedImage(t, "image/jpeg", 3, 2),
+			"gif":                 encodedImage(t, "image/gif", 3, 2),
+			"bmp":                 bmp(bmpHeader(3, 2)),
+			"top-down bmp":        bmp(bmpHeader(3, -2)),
+			"core bmp":            bmp(bmpCoreHeader(3, 2)),
+			"lossy webp":          webp("VP8 "),
+			"lossless webp":       webp("VP8L"),
+			"short lossless webp": {contentType: "image/webp", content: webpHeader("VP8L", 3, 2)[:25]},
+			"extended webp":       webp("VP8X"),
 		} {
 			if got := validate(rule.Dimensions.Width(3).Height(2), file); got != nil {
 				t.Errorf("%s: got %q, want it read as 3 by 2", name, got)
@@ -103,11 +105,13 @@ func TestDimensionsRule(t *testing.T) {
 
 	t.Run("fails a file it can't read a size from", func(t *testing.T) {
 		for name, file := range map[string]stubFile{
-			"text":          {contentType: "text/plain", content: []byte("3 by 2")},
-			"svg":           {contentType: "image/svg+xml", content: []byte(`<svg xmlns="http://www.w3.org/2000/svg" width="3" height="2"/>`)},
-			"truncated png": {contentType: "image/png", content: threeByTwo.content[:12]},
-			"truncated bmp": {contentType: "image/bmp", content: bmpHeader(3, 2)[:20]},
-			"unknown webp":  {contentType: "image/webp", content: webpHeader("VP9 ", 3, 2)},
+			"text":                    {contentType: "text/plain", content: []byte("3 by 2")},
+			"svg":                     {contentType: "image/svg+xml", content: []byte(`<svg xmlns="http://www.w3.org/2000/svg" width="3" height="2"/>`)},
+			"truncated png":           {contentType: "image/png", content: threeByTwo.content[:12]},
+			"truncated bmp":           {contentType: "image/bmp", content: bmpHeader(3, 2)[:20]},
+			"unknown webp":            {contentType: "image/webp", content: webpHeader("VP9 ", 3, 2)},
+			"truncated lossless webp": {contentType: "image/webp", content: webpHeader("VP8L", 3, 2)[:24]},
+			"truncated lossy webp":    {contentType: "image/webp", content: webpHeader("VP8 ", 3, 2)[:29]},
 		} {
 			if diff := cmp.Diff(invalid, validate(rule.Dimensions.MinWidth(1), file)); diff != "" {
 				t.Errorf("%s: errors differ (-want +got):\n%s", name, diff)
@@ -161,6 +165,18 @@ func bmpHeader(width, height int32) []byte {
 	binary.LittleEndian.PutUint32(b[14:], 40)
 	binary.LittleEndian.PutUint32(b[18:], uint32(width))
 	binary.LittleEndian.PutUint32(b[22:], uint32(height))
+
+	return b
+}
+
+// bmpCoreHeader returns the start of a BMP with a 12-byte BITMAPCOREHEADER,
+// whose sizes are 16 bits.
+func bmpCoreHeader(width, height uint16) []byte {
+	b := make([]byte, 26)
+	copy(b, "BM")
+	binary.LittleEndian.PutUint32(b[14:], 12)
+	binary.LittleEndian.PutUint16(b[18:], width)
+	binary.LittleEndian.PutUint16(b[20:], height)
 
 	return b
 }

@@ -155,14 +155,18 @@ func imageSize(file validation.File) (width, height int, ok bool) {
 	return width, height, width > 0 && height > 0
 }
 
-// bmpSize reads a BMP's size from its info header. A negative height means
-// the rows are stored top-down.
+// bmpSize reads a BMP's size from its info header, which is a 12-byte
+// BITMAPCOREHEADER with 16-bit sizes or a later header with 32-bit ones. A
+// negative height means the rows are stored top-down.
 func bmpSize(header []byte) (width, height int) {
 	if len(header) < 26 || string(header[:2]) != "BM" {
 		return 0, 0
 	}
-	width = int(int32(binary.LittleEndian.Uint32(header[18:])))
-	height = int(int32(binary.LittleEndian.Uint32(header[22:])))
+	le := binary.LittleEndian
+	if le.Uint32(header[14:]) == 12 {
+		return int(le.Uint16(header[18:])), int(le.Uint16(header[20:]))
+	}
+	width, height = int(int32(le.Uint32(header[18:]))), int(int32(le.Uint32(header[22:])))
 
 	return width, max(height, -height)
 }
@@ -170,23 +174,26 @@ func bmpSize(header []byte) (width, height int) {
 // webpSize reads a WebP's size from its first chunk: VP8 for a lossy image,
 // VP8L for a lossless one, or VP8X for the extended format's canvas.
 func webpSize(header []byte) (width, height int) {
-	if len(header) < 30 || string(header[:4]) != "RIFF" || string(header[8:12]) != "WEBP" {
+	if len(header) < 16 || string(header[:4]) != "RIFF" || string(header[8:12]) != "WEBP" {
 		return 0, 0
 	}
 	le := binary.LittleEndian
 	switch string(header[12:16]) {
 	case "VP8 ":
-		if !bytes.Equal(header[23:26], []byte{0x9d, 0x01, 0x2a}) {
+		if len(header) < 30 || !bytes.Equal(header[23:26], []byte{0x9d, 0x01, 0x2a}) {
 			return 0, 0
 		}
 		return int(le.Uint16(header[26:]) & 0x3fff), int(le.Uint16(header[28:]) & 0x3fff)
 	case "VP8L":
-		if header[20] != 0x2f {
+		if len(header) < 25 || header[20] != 0x2f {
 			return 0, 0
 		}
 		bits := le.Uint32(header[21:])
 		return int(bits&0x3fff) + 1, int(bits>>14&0x3fff) + 1
 	case "VP8X":
+		if len(header) < 30 {
+			return 0, 0
+		}
 		return (int(header[24]) | int(header[25])<<8 | int(header[26])<<16) + 1,
 			(int(header[27]) | int(header[28])<<8 | int(header[29])<<16) + 1
 	}
