@@ -1407,15 +1407,12 @@ A `*web.Upload` field is `nil` when the request sends no file, so the optional `
 | --- | --- |
 | `File` | An uploaded file |
 | `Image` | A JPEG, PNG, GIF, BMP, or WebP image |
-| `Dimensions.MinWidth(200).Ratio(1)` | An image at least 200 pixels wide, as wide as it is high |
 | `Mimes("pdf", "video/*")` | A file of one of these types, named by extension (`pdf`) or by MIME type (`video/*` for any video) |
 | `Extensions("csv")` | A file whose name has one of these extensions |
 | `Min(10)` | A file of at least 10 kilobytes |
 | `Max(2048)` | A file of at most 2,048 kilobytes |
 
 `Image` and `Mimes` check the file's contents, not the name the user gave it or the type the browser claims, so a renamed executable fails `Image`. SVG fails `Image`, because an SVG can carry scripts.
-
-`Dimensions` reads an image's width and height in pixels from the file's header. Chain `Width`, `Height`, `MinWidth`, `MaxWidth`, `MinHeight`, `MaxHeight`, and `Ratio` to set its limits, such as `rule.Dimensions.MinWidth(1200).MaxHeight(600)` for a banner. A ratio is the width divided by the height, written as `3.0/2` or `1.5`. As in Laravel Classic, it allows a small difference that shrinks as the image grows, so a 1000 by 667 photo passes `Ratio(3.0/2)`. A file that isn't a JPEG, PNG, GIF, BMP, or WebP image fails `Dimensions`.
 
 `Extensions` only looks at the end of the file's name (`.csv`), so it can't tell whether a file named `contacts.csv` really is a CSV. Pair `Extensions` with `Mimes` when the format matters.
 

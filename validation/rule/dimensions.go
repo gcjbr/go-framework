@@ -15,7 +15,10 @@ import (
 )
 
 // Dimensions requires an uploaded image whose size in pixels meets the limits
-// chained on it, such as a square avatar at least 200 pixels wide:
+// chained on it with [DimensionsRule.Width], [DimensionsRule.Height],
+// [DimensionsRule.MinWidth], [DimensionsRule.MaxWidth],
+// [DimensionsRule.MinHeight], [DimensionsRule.MaxHeight], or
+// [DimensionsRule.Ratio], such as a square avatar at least 200 pixels wide:
 //
 //	rule.Field(&f.Avatar, rule.Required, rule.Image, rule.Dimensions.MinWidth(200).Ratio(1))
 //
@@ -89,7 +92,7 @@ func (d DimensionsRule) Ratio(ratio float64) DimensionsRule {
 	return d
 }
 
-// Message returns a copy of d that reports text when the image fails.
+// Message returns a copy of d that reports text when validation fails.
 func (d DimensionsRule) Message(text string) DimensionsRule {
 	d.message = text
 
@@ -99,7 +102,7 @@ func (d DimensionsRule) Message(text string) DimensionsRule {
 // Validate checks that f holds an image within d's limits.
 func (d DimensionsRule) Validate(ctx context.Context, f validation.Field) error {
 	if d.Message("") == (DimensionsRule{}) {
-		panic("validation: rule.Dimensions needs a limit, such as rule.Dimensions.MinWidth(100)")
+		panic("validation: rule.Dimensions requires a limit, such as rule.Dimensions.MinWidth(100)")
 	}
 
 	return upload("dimensions", d.fits, nil).Message(d.message).Validate(ctx, f)
