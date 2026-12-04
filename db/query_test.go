@@ -320,7 +320,7 @@ func TestJSONPathsReadCompareAndWriteDocuments(t *testing.T) {
 			}
 			return got
 		}
-		three, five := 3, 5.0
+		three, five, on, off := 3, 5.0, true, false
 		cases := []struct {
 			name  string
 			query *db.Query
@@ -332,6 +332,8 @@ func TestJSONPathsReadCompareAndWriteDocuments(t *testing.T) {
 			{"a number", settings.Where("options->size", ">", 5), []string{"abigail"}},
 			{"a number equal", settings.Where("options->size", "=", 3), []string{"taylor"}},
 			{"a pointer to a number", settings.Where("options->size", ">", &five), []string{"abigail"}},
+			{"a pointer to true", settings.Where("options->notifications->mentions", "=", &on), []string{"taylor"}},
+			{"a pointer to false", settings.Where("options->notifications->mentions", "=", &off), []string{"abigail"}},
 			{"a list of pointers", settings.WhereIn("options->size", []any{&three}), []string{"taylor"}},
 			{"a missing key", settings.WhereNull("options->theme"), []string{"abigail"}},
 			{"a list", settings.WhereIn("options->language", []string{"fr", "de"}), []string{"abigail"}},

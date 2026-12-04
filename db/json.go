@@ -187,6 +187,9 @@ func (d Dialect) compared(column string, values ...any) (string, func(any) any, 
 		}, nil
 	case MySQL, MariaDB:
 		return d.jsonText(path), func(value any) any {
+			if b, ok := value.(*bool); ok && b != nil {
+				value = *b
+			}
 			if b, ok := value.(bool); ok {
 				return strconv.FormatBool(b)
 			}
