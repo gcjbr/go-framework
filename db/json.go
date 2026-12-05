@@ -176,10 +176,18 @@ func (d Dialect) compared(column string, values ...any) (string, func(any) any, 
 
 	switch d {
 	case Postgres:
+		scalars := 0
 		for _, value := range values {
+			if rv := reflect.ValueOf(value); value == nil || rv.Kind() == reflect.Pointer && rv.IsNil() {
+				continue
+			}
 			if !jsonScalar(value) {
 				return d.jsonText(path), same, nil
 			}
+			scalars++
+		}
+		if scalars == 0 {
+			return d.jsonText(path), same, nil
 		}
 		return d.jsonb(path), func(value any) any {
 			encoded, _ := json.Marshal(value)
