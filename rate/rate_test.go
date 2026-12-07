@@ -170,6 +170,36 @@ func TestCheckHitAndClearCountOnlySomeAttempts(t *testing.T) {
 	})
 }
 
+func TestCheckAndHitCountAgainstSeveralLimits(t *testing.T) {
+	inBubble(t, func(t *testing.T, ctx context.Context) {
+		perMinute, perHour := rate.PerMinute(2), rate.PerHour(3)
+
+		for range 2 {
+			if err := rate.Hit(ctx, "login", perMinute, perHour); err != nil {
+				t.Fatal(err)
+			}
+		}
+		_, err := rate.Check(ctx, "login", perMinute, perHour)
+		var tooMany *rate.TooManyAttemptsError
+		if !errors.As(err, &tooMany) || tooMany.Limit != 2 || tooMany.RetryAfter != 30*time.Second {
+			t.Fatalf("after two hits Check returned %v, want the minute's limit to refuse for 30s", err)
+		}
+
+		time.Sleep(30 * time.Second)
+		if quota, err := rate.Check(ctx, "login", perMinute, perHour); quota != (rate.Quota{Limit: 2, Remaining: 1}) || err != nil {
+			t.Fatalf("30s later Check left %+v (%v), want 1 of 2", quota, err)
+		}
+		if err := rate.Hit(ctx, "login", perMinute, perHour); err != nil {
+			t.Fatal(err)
+		}
+
+		_, err = rate.Check(ctx, "login", perMinute, perHour)
+		if !errors.As(err, &tooMany) || tooMany.Limit != 3 || tooMany.RetryAfter != 19*time.Minute+30*time.Second {
+			t.Errorf("after three hits in an hour Check returned %v, want the hour's limit to refuse for 19m30s", err)
+		}
+	})
+}
+
 func TestAnAttemptOverOneOfSeveralLimitsCountsAgainstNone(t *testing.T) {
 	inBubble(t, func(t *testing.T, ctx context.Context) {
 		perSecond, perMinute := rate.PerSecond(5), rate.PerMinute(2)

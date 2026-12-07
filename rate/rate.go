@@ -179,19 +179,20 @@ func Attempt(ctx context.Context, key string, limit Limit, more ...Limit) (Quota
 	return count(ctx, cacheOf(ctx, "rate.Attempt"), key, append([]Limit{limit}, more...), ifAllowed)
 }
 
-// Check reports whether an attempt for key would fall within limit without
-// recording one. It returns the remaining [Quota], a [*TooManyAttemptsError]
-// if the limit is exhausted, or a cache error. Call [Hit] afterward to record
-// the attempt. Check panics if ctx does not carry an application scope.
-func Check(ctx context.Context, key string, limit Limit) (Quota, error) {
-	return count(ctx, cacheOf(ctx, "rate.Check"), key, []Limit{limit}, never)
+// Check reports whether an attempt for key would fall within limit and every
+// additional limit in more without recording one. It returns the remaining
+// [Quota], a [*TooManyAttemptsError] if any limit is exhausted, or a cache
+// error. Call [Hit] afterward with the same limits to record the attempt.
+// Check panics if ctx does not carry an application scope.
+func Check(ctx context.Context, key string, limit Limit, more ...Limit) (Quota, error) {
+	return count(ctx, cacheOf(ctx, "rate.Check"), key, append([]Limit{limit}, more...), never)
 }
 
-// Hit records an attempt for key even if it exceeds limit. It returns a cache
-// error if the store fails, and panics if ctx does not carry an application
-// scope.
-func Hit(ctx context.Context, key string, limit Limit) error {
-	_, err := count(ctx, cacheOf(ctx, "rate.Hit"), key, []Limit{limit}, always)
+// Hit records an attempt for key against limit and every additional limit in
+// more, even if it exceeds them. It returns a cache error if the store fails,
+// and panics if ctx does not carry an application scope.
+func Hit(ctx context.Context, key string, limit Limit, more ...Limit) error {
+	_, err := count(ctx, cacheOf(ctx, "rate.Hit"), key, append([]Limit{limit}, more...), always)
 	if _, over := err.(*TooManyAttemptsError); over {
 		return nil
 	}
